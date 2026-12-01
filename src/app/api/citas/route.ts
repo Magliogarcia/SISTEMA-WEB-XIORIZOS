@@ -5,6 +5,7 @@ import {
   findConflictingAppointment,
   getServiceDurationByName,
 } from "@/lib/booking-availability";
+import { validatePhone } from "@/lib/validation";
 
 // GET /api/citas - Listar citas (para panel admin y disponibilidad de agenda)
 export async function GET() {
@@ -45,10 +46,29 @@ export async function POST(req: Request) {
       );
     }
 
+    const phoneCheck = validatePhone(String(clienteTelefono));
+    if (!phoneCheck.isValid) {
+      return NextResponse.json({ error: phoneCheck.error || "Teléfono del cliente inválido." }, { status: 400 });
+    }
+
     if (metodoPago === "pagomovil") {
       if (!pagoMovil?.banco || !pagoMovil?.referencia || !pagoMovil?.telefonoEmisor) {
         return NextResponse.json(
           { error: "Para abonar la reserva por Pago Móvil debes indicar el banco, número de referencia y teléfono emisor." },
+          { status: 400 }
+        );
+      }
+      const cleanRef = String(pagoMovil.referencia).trim();
+      if (!/^\d{4,16}$/.test(cleanRef)) {
+        return NextResponse.json(
+          { error: "El número de referencia del Pago Móvil debe contener entre 4 y 16 dígitos numéricos." },
+          { status: 400 }
+        );
+      }
+      const emisorCheck = validatePhone(String(pagoMovil.telefonoEmisor));
+      if (!emisorCheck.isValid) {
+        return NextResponse.json(
+          { error: `Teléfono emisor de Pago Móvil inválido: ${emisorCheck.error}` },
           { status: 400 }
         );
       }
@@ -131,13 +151,26 @@ export async function PATCH(req: Request) {
     const { id, estado, notificadoWhatsApp, motivoCancelacion } = body;
 
     if (!id) {
-      return NextResponse.json({ error: "ID requerido" }, { status: 400 });
+      return NextResponse.json({ error: "ID de cita requerido." }, { status: 400 });
+    }
+
+    const existing = await prisma.appointment.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "La cita no existe en la base de datos." }, { status: 404 });
+    }
+
+    const ESTADOS_PERMITIDOS = ["pendiente", "confirmada", "completada", "cancelada"];
+    if (estado !== undefined && !ESTADOS_PERMITIDOS.includes(estado)) {
+      return NextResponse.json(
+        { error: `Estado "${estado}" inválido. Valores permitidos: ${ESTADOS_PERMITIDOS.join(", ")}.` },
+        { status: 400 }
+      );
     }
 
     const dataToUpdate: any = {};
     if (estado !== undefined) dataToUpdate.estado = estado;
-    if (motivoCancelacion !== undefined) dataToUpdate.motivoCancelacion = motivoCancelacion;
-    if (notificadoWhatsApp !== undefined) dataToUpdate.notificadoWhatsApp = notificadoWhatsApp;
+    if (motivoCancelacion !== undefined) dataToUpdate.motivoCancelacion = String(motivoCancelacion).trim();
+    if (notificadoWhatsApp !== undefined) dataToUpdate.notificadoWhatsApp = Boolean(notificadoWhatsApp);
 
     const updated = await prisma.appointment.update({
       where: { id },

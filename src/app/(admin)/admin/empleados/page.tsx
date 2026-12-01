@@ -30,7 +30,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/utils";
-import { validatePassword } from "@/lib/validation";
+import { validatePassword, validateFullName, validatePhone, filterNameInput, filterPhoneInput } from "@/lib/validation";
 import type { DBEmployee } from "@/lib/db";
 
 export default function AdminEmpleadosPage() {
@@ -61,6 +61,7 @@ export default function AdminEmpleadosPage() {
   const [fechasAusente, setFechasAusente] = useState<string[]>([]);
   const [nuevaFechaAusente, setNuevaFechaAusente] = useState("");
   const [guardandoReposo, setGuardandoReposo] = useState(false);
+  const [errorReposo, setErrorReposo] = useState("");
 
   // Modal eliminación
   const [empleadoAEliminar, setEmpleadoAEliminar] = useState<{ id: string; nombre: string } | null>(null);
@@ -119,6 +120,7 @@ export default function AdminEmpleadosPage() {
     setMotivoReposo(emp.motivoInoperativo || "");
     setFechasAusente(emp.fechasAusente || []);
     setNuevaFechaAusente("");
+    setErrorReposo("");
   }
 
   function agregarFechaAusente() {
@@ -135,6 +137,28 @@ export default function AdminEmpleadosPage() {
 
   async function guardarDisponibilidad() {
     if (!empleadoReposo) return;
+    setErrorReposo("");
+
+    if (tipoInop === "reposo") {
+      if (!fechaInicio || !fechaFin) {
+        setErrorReposo("Debes indicar la fecha de inicio y la fecha de fin del reposo o vacaciones.");
+        return;
+      }
+      if (fechaFin < fechaInicio) {
+        setErrorReposo("La fecha de fin no puede ser anterior a la fecha de inicio.");
+        return;
+      }
+      if (!motivoReposo.trim()) {
+        setErrorReposo("Debes escribir el motivo del reposo o permiso.");
+        return;
+      }
+    } else if (tipoInop === "fechas_especificas") {
+      if (fechasAusente.length === 0) {
+        setErrorReposo("Debes añadir al menos una fecha específica de inasistencia en el calendario.");
+        return;
+      }
+    }
+
     setGuardandoReposo(true);
 
     try {
@@ -146,7 +170,7 @@ export default function AdminEmpleadosPage() {
         fechaInicioInoperatividad: tipoInop === "reposo" ? fechaInicio : undefined,
         fechaFinInoperatividad: tipoInop === "reposo" ? fechaFin : undefined,
         fechasAusente: tipoInop === "fechas_especificas" ? fechasAusente : [],
-        motivoInoperativo: tipoInop !== "activo" ? motivoReposo : "",
+        motivoInoperativo: tipoInop !== "activo" ? motivoReposo.trim() : "",
       };
 
       const res = await fetch("/api/empleados", {
@@ -156,14 +180,17 @@ export default function AdminEmpleadosPage() {
       });
 
       const data = await res.json();
-      if (data.success && data.employee) {
+      if (res.ok && data.success && data.employee) {
         setEmpleados((prev) =>
           prev.map((e) => (e.id === empleadoReposo.id ? data.employee : e))
         );
         setEmpleadoReposo(null);
+      } else {
+        setErrorReposo(data.error || "No se pudo guardar la disponibilidad.");
       }
     } catch (err) {
       console.error("Error al guardar disponibilidad:", err);
+      setErrorReposo("Error de conexión al guardar la disponibilidad.");
     } finally {
       setGuardandoReposo(false);
     }
@@ -172,6 +199,74 @@ export default function AdminEmpleadosPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorForm("");
+
+    // Validar nombre y apellido
+    const nameCheck = validateFullName(nombre);
+    if (!nameCheck.isValid || !nameCheck.formatted) {
+      setErrorForm(nameCheck.error || "Ingresa el nombre y apellido completo del especialista.");
+      return;
+    }
+    const cleanNombre = nameCheck.formatted;
+
+    // Validar duplicado de especialista por nombre
+    const duplicado = empleados.find(
+      (emp) =>
+        emp.nombre.trim().toLowerCase() === cleanNombre.toLowerCase() &&
+        (!modoEdicion || emp.id !== idSeleccionado)
+    );
+    if (duplicado) {
+      setErrorForm(`Ya existe un especialista registrado con el nombre "${duplicado.nombre}".`);
+      return;
+    }
+
+    // Validar cargo
+    const cleanCargo = cargo.trim();
+    if (cleanCargo.length < 2) {
+      setErrorForm("El cargo del especialista es obligatorio (mínimo 2 caracteres).");
+      return;
+    }
+
+    // Validar teléfono si se ingresa
+    let cleanTelefono = "";
+    if (telefono.trim() !== "") {
+      const phoneCheck = validatePhone(telefono);
+      if (!phoneCheck.isValid) {
+        setErrorForm(phoneCheck.error || "Teléfono celular venezolano inválido.");
+        return;
+      }
+      cleanTelefono = phoneCheck.formatted || telefono.trim();
+
+      const telDuplicado = empleados.find(
+        (emp) =>
+          emp.telefono === cleanTelefono &&
+          (!modoEdicion || emp.id !== idSeleccionado)
+      );
+      if (telDuplicado) {
+        setErrorForm(`El teléfono "${cleanTelefono}" ya pertenece al especialista ${telDuplicado.nombre}.`);
+        return;
+      }
+    }
+
+    if (!modoEdicion) {
+      const cleanUser = username.trim().toLowerCase();
+      if (!cleanUser || !/^[a-z0-9._-]{3,30}$/.test(cleanUser)) {
+        setErrorForm(
+          "El nombre de usuario debe tener entre 3 y 30 caracteres (solo letras minúsculas, números, puntos o guiones, sin espacios)."
+        );
+        return;
+      }
+
+      // Validación de contraseña segura
+      const passCheck = validatePassword(password);
+      if (!passCheck.isValid) {
+        setErrorForm(
+          passCheck.error ||
+            "La contraseña debe tener mínimo 8 caracteres, al menos una mayúscula, una minúscula, un número y un símbolo especial."
+        );
+        return;
+      }
+    }
+
     setGuardando(true);
 
     try {
@@ -181,14 +276,14 @@ export default function AdminEmpleadosPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: idSeleccionado,
-            nombre,
-            telefono,
-            cargo,
-            especialidad,
+            nombre: cleanNombre,
+            telefono: cleanTelefono,
+            cargo: cleanCargo,
+            especialidad: especialidad.trim(),
           }),
         });
         const data = await res.json();
-        if (data.success) {
+        if (res.ok && data.success) {
           setEmpleados((prev) =>
             prev.map((e) => (e.id === idSeleccionado ? data.employee : e))
           );
@@ -197,31 +292,20 @@ export default function AdminEmpleadosPage() {
           setErrorForm(data.error || "Error al actualizar empleado");
         }
       } else {
-        // Validación de contraseña segura
-        const passCheck = validatePassword(password);
-        if (!passCheck.isValid) {
-          setErrorForm(
-            passCheck.error ||
-            "La contraseña debe tener mínimo 8 caracteres, al menos una mayúscula, una minúscula, un número y un símbolo especial."
-          );
-          setGuardando(false);
-          return;
-        }
-
         const res = await fetch("/api/empleados", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            nombre,
-            telefono,
-            cargo,
-            especialidad,
-            username,
+            nombre: cleanNombre,
+            telefono: cleanTelefono,
+            cargo: cleanCargo,
+            especialidad: especialidad.trim(),
+            username: username.trim().toLowerCase(),
             password,
           }),
         });
         const data = await res.json();
-        if (data.success) {
+        if (res.ok && data.success) {
           setEmpleados((prev) => [data.employee, ...prev]);
           setModalAbierto(false);
         } else {
@@ -484,7 +568,7 @@ export default function AdminEmpleadosPage() {
                 id="empNombre"
                 required
                 value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
+                onChange={(e) => setNombre(filterNameInput(e.target.value))}
                 placeholder="Ej. Carolina Mendoza"
                 className="rounded-sm text-xs"
               />
@@ -582,7 +666,7 @@ export default function AdminEmpleadosPage() {
                 <Input
                   id="empTelefono"
                   value={telefono}
-                  onChange={(e) => setTelefono(e.target.value)}
+                  onChange={(e) => setTelefono(filterPhoneInput(e.target.value))}
                   placeholder="0412 1234567"
                   className="rounded-sm text-xs"
                 />
@@ -638,6 +722,12 @@ export default function AdminEmpleadosPage() {
             </DialogHeader>
 
             <div className="space-y-4 py-3 text-xs">
+              {errorReposo && (
+                <div className="p-2.5 rounded-sm bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{errorReposo}</span>
+                </div>
+              )}
               {/* Opción 1: Operativo */}
               <label className={`p-3 rounded-sm border flex items-start gap-3 cursor-pointer transition-all ${
                 tipoInop === "activo"

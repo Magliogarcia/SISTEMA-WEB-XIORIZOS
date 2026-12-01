@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { validatePassword } from "@/lib/validation";
+import { validatePassword, validateFullName, validateEmail, validatePhone } from "@/lib/validation";
 
 export async function POST(req: Request) {
   try {
@@ -15,6 +15,34 @@ export async function POST(req: Request) {
       );
     }
 
+    const nameCheck = validateFullName(String(nombre));
+    if (!nameCheck.isValid || !nameCheck.formatted) {
+      return NextResponse.json(
+        { error: nameCheck.error || "El nombre y apellido son inválidos." },
+        { status: 400 }
+      );
+    }
+
+    const emailCheck = validateEmail(String(email));
+    if (!emailCheck.isValid || !emailCheck.formatted) {
+      return NextResponse.json(
+        { error: emailCheck.error || "El correo electrónico es inválido." },
+        { status: 400 }
+      );
+    }
+
+    let cleanTelefono: string | null = null;
+    if (telefono && String(telefono).trim() !== "") {
+      const phoneCheck = validatePhone(String(telefono));
+      if (!phoneCheck.isValid) {
+        return NextResponse.json(
+          { error: phoneCheck.error || "Número de teléfono inválido." },
+          { status: 400 }
+        );
+      }
+      cleanTelefono = phoneCheck.formatted || String(telefono).trim();
+    }
+
     // Validación estricta de contraseña (mínimo 8 caracteres, mayúscula, minúscula, número y símbolo)
     const passCheck = validatePassword(password);
     if (!passCheck.isValid) {
@@ -24,7 +52,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = emailCheck.formatted;
+    let baseUsername = cleanEmail.split("@")[0].replace(/[^a-z0-9._-]/g, "");
+    if (!baseUsername) baseUsername = `user${Date.now()}`;
 
     // Comprobar si ya existe un usuario con ese correo
     const existing = await prisma.user.findFirst({
@@ -38,20 +68,25 @@ export async function POST(req: Request) {
       );
     }
 
+    // Evitar colisión de username si dos dominios distintos comparten prefijo (ej. maria@gmail y maria@hotmail)
+    const existingUsername = await prisma.user.findFirst({
+      where: { username: { equals: baseUsername, mode: "insensitive" } },
+    });
+    const username = existingUsername ? `${baseUsername}_${Date.now().toString().slice(-4)}` : baseUsername;
+
     // Hasheo criptográfico unidireccional con bcrypt (salt rounds = 10)
     const hashedPassword = bcrypt.hashSync(password.trim(), 10);
     const userId = `u-${Date.now()}`;
-    const username = cleanEmail.split("@")[0];
 
     const newUser = await prisma.user.create({
       data: {
         id: userId,
         username,
-        nombre: nombre.trim(),
+        nombre: nameCheck.formatted,
         email: cleanEmail,
         password: hashedPassword,
         rol: "cliente",
-        telefono: telefono ? telefono.trim() : null,
+        telefono: cleanTelefono,
       },
     });
 

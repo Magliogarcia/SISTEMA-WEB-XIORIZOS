@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { formatOrder, DBOrder } from "@/lib/db";
+import { validatePhone, validateEmail, validateAddress } from "@/lib/validation";
 
 // GET /api/pedidos - Listar pedidos (para admin)
 export async function GET() {
@@ -30,6 +31,21 @@ export async function POST(req: Request) {
       );
     }
 
+    const phoneCheck = validatePhone(String(clienteTelefono));
+    if (!phoneCheck.isValid) {
+      return NextResponse.json({ error: phoneCheck.error || "Teléfono inválido." }, { status: 400 });
+    }
+
+    const emailCheck = validateEmail(String(clienteEmail));
+    if (!emailCheck.isValid) {
+      return NextResponse.json({ error: emailCheck.error || "Correo inválido." }, { status: 400 });
+    }
+
+    const addressCheck = validateAddress(String(direccion));
+    if (!addressCheck.isValid) {
+      return NextResponse.json({ error: addressCheck.error || "Dirección inválida." }, { status: 400 });
+    }
+
     if (metodoPago === "pagomovil") {
       if (!pagoMovil?.banco || !pagoMovil?.referencia || !pagoMovil?.telefonoEmisor) {
         return NextResponse.json(
@@ -37,17 +53,43 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
+      const cleanRef = String(pagoMovil.referencia).trim();
+      if (!/^\d{4,16}$/.test(cleanRef)) {
+        return NextResponse.json(
+          { error: "El número de referencia del Pago Móvil debe contener entre 4 y 16 dígitos numéricos." },
+          { status: 400 }
+        );
+      }
     }
 
-    // Descontar stock real en PostgreSQL de cada producto comprado
+    // Validar existencia y stock suficiente de cada producto antes de descontar
     if (Array.isArray(items)) {
+      for (const item of items) {
+        const prodId = item.productId || item.product?.id || item.id;
+        const cantidadSolicitada = Number(item.cantidad || 1);
+        if (prodId) {
+          const prod = await prisma.product.findUnique({ where: { id: prodId } });
+          if (!prod) {
+            return NextResponse.json(
+              { error: `El producto "${item.nombre || prodId}" ya no está disponible.` },
+              { status: 404 }
+            );
+          }
+          if (prod.stock < cantidadSolicitada) {
+            return NextResponse.json(
+              { error: `Stock insuficiente para "${prod.nombre}". Solo quedan ${prod.stock} unidades disponibles.` },
+              { status: 409 }
+            );
+          }
+        }
+      }
       for (const item of items) {
         const prodId = item.productId || item.product?.id || item.id;
         if (prodId) {
           await prisma.product.update({
             where: { id: prodId },
             data: { stock: { decrement: Number(item.cantidad || 1) } },
-          }).catch(() => {});
+          });
         }
       }
     }
@@ -95,7 +137,15 @@ export async function PATCH(req: Request) {
     const { id, estado, notificadoWhatsApp, motivoCancelacion } = body;
 
     if (!id) {
-      return NextResponse.json({ error: "ID requerido" }, { status: 400 });
+      return NextResponse.json({ error: "ID de pedido requerido." }, { status: 400 });
+    }
+
+    const ESTADOS_PERMITIDOS = ["pendiente_verificacion", "verificado", "entregado", "cancelado"];
+    if (estado !== undefined && !ESTADOS_PERMITIDOS.includes(estado)) {
+      return NextResponse.json(
+        { error: `Estado "${estado}" inválido. Valores permitidos: ${ESTADOS_PERMITIDOS.join(", ")}.` },
+        { status: 400 }
+      );
     }
 
     const current = await prisma.order.findUnique({

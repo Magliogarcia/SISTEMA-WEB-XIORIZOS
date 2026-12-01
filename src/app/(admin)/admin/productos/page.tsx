@@ -11,6 +11,7 @@ import {
   Upload,
   CheckCircle2,
   Package,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,12 +73,15 @@ export default function AdminProductosPage() {
   const [stock, setStock] = useState("10");
   const [imagenUrl, setImagenUrl] = useState(IMAGENES_DISPONIBLES[0]);
 
-  // Subida de archivos
+  // Subida de archivos y estados de validación
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [productoAEliminar, setProductoAEliminar] = useState<{ id: string; nombre: string } | null>(null);
   const [eliminando, setEliminando] = useState(false);
   const [uploadMensaje, setUploadMensaje] = useState<string | null>(null);
+  const [errorForm, setErrorForm] = useState<string | null>(null);
+  const [errorDelete, setErrorDelete] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
 
   async function cargarProductos() {
     setCargando(true);
@@ -110,6 +114,7 @@ export default function AdminProductosPage() {
     setStock("10");
     setImagenUrl(IMAGENES_DISPONIBLES[0]);
     setUploadMensaje(null);
+    setErrorForm(null);
     setModalAbierto(true);
   }
 
@@ -125,6 +130,7 @@ export default function AdminProductosPage() {
     setStock(p.stock.toString());
     setImagenUrl(p.imagenUrl);
     setUploadMensaje(null);
+    setErrorForm(null);
     setModalAbierto(true);
   }
 
@@ -161,7 +167,49 @@ export default function AdminProductosPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setErrorForm(null);
 
+    const cleanNombre = nombre.trim();
+    if (cleanNombre.length < 3 || cleanNombre.length > 120) {
+      setErrorForm("El nombre del producto es obligatorio y debe tener entre 3 y 120 caracteres.");
+      return;
+    }
+
+    const duplicado = productos.find(
+      (p) =>
+        p.nombre.trim().toLowerCase() === cleanNombre.toLowerCase() &&
+        (!modoEdicion || p.id !== idSeleccionado)
+    );
+    if (duplicado) {
+      setErrorForm(`Ya existe un producto registrado con el nombre "${duplicado.nombre}". Edita el existente o usa otro nombre.`);
+      return;
+    }
+
+    const cleanMarca = marca.trim();
+    if (cleanMarca.length < 2) {
+      setErrorForm("La marca del producto es obligatoria (mínimo 2 caracteres).");
+      return;
+    }
+
+    const numCosto = parseFloat(costo);
+    if (isNaN(numCosto) || numCosto < 0) {
+      setErrorForm("El precio de costo debe ser un número válido igual o mayor a $0.");
+      return;
+    }
+
+    const numPrecio = parseFloat(precio);
+    if (isNaN(numPrecio) || numPrecio <= 0) {
+      setErrorForm("El precio de venta debe ser un monto válido mayor a $0.");
+      return;
+    }
+
+    const numStock = parseInt(stock, 10);
+    if (isNaN(numStock) || numStock < 0 || !Number.isInteger(Number(stock))) {
+      setErrorForm("El stock disponible debe ser un número entero igual o mayor a 0.");
+      return;
+    }
+
+    setGuardando(true);
     try {
       if (modoEdicion) {
         const res = await fetch("/api/productos", {
@@ -169,62 +217,73 @@ export default function AdminProductosPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: idSeleccionado,
-            nombre,
-            descripcion,
-            marca,
+            nombre: cleanNombre,
+            descripcion: descripcion.trim(),
+            marca: cleanMarca,
             categoria,
-            costo: parseFloat(costo) || 0,
-            precio: parseFloat(precio) || 0,
-            stock: parseInt(stock, 10) || 0,
+            costo: numCosto,
+            precio: numPrecio,
+            stock: numStock,
             imagenUrl,
           }),
         });
         const data = await res.json();
-        if (data.success) {
-          setProductos((prev) =>
-            prev.map((p) => (p.id === idSeleccionado ? data.producto : p))
-          );
+        if (!res.ok || !data.success) {
+          setErrorForm(data.error || "No se pudo actualizar el producto.");
+          return;
         }
+        setProductos((prev) =>
+          prev.map((p) => (p.id === idSeleccionado ? data.producto : p))
+        );
       } else {
         const res = await fetch("/api/productos", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            nombre,
-            descripcion,
-            marca,
+            nombre: cleanNombre,
+            descripcion: descripcion.trim(),
+            marca: cleanMarca,
             categoria,
-            costo: parseFloat(costo) || 0,
-            precio: parseFloat(precio) || 0,
-            stock: parseInt(stock, 10) || 0,
+            costo: numCosto,
+            precio: numPrecio,
+            stock: numStock,
             imagenUrl,
           }),
         });
         const data = await res.json();
-        if (data.success) {
-          setProductos((prev) => [data.producto, ...prev]);
+        if (!res.ok || !data.success) {
+          setErrorForm(data.error || "No se pudo crear el producto.");
+          return;
         }
+        setProductos((prev) => [data.producto, ...prev]);
       }
       setModalAbierto(false);
     } catch (err) {
       console.error(err);
+      setErrorForm("Error de conexión al guardar el producto.");
+    } finally {
+      setGuardando(false);
     }
   }
 
   async function confirmarEliminarProducto() {
     if (!productoAEliminar) return;
     setEliminando(true);
+    setErrorDelete(null);
     try {
       const res = await fetch(`/api/productos?id=${productoAEliminar.id}`, {
         method: "DELETE",
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setProductos((prev) => prev.filter((p) => p.id !== productoAEliminar.id));
         setProductoAEliminar(null);
+      } else {
+        setErrorDelete(data.error || "No se pudo eliminar el producto.");
       }
     } catch (err) {
       console.error(err);
+      setErrorDelete("Error de red al intentar eliminar el producto.");
     } finally {
       setEliminando(false);
     }
@@ -407,6 +466,12 @@ export default function AdminProductosPage() {
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-3.5 pt-2 text-xs">
+            {errorForm && (
+              <div className="p-2.5 rounded-sm bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{errorForm}</span>
+              </div>
+            )}
             <div className="space-y-1">
               <Label htmlFor="prodNombre" className="text-xs font-semibold text-slate-700">
                 Nombre del producto *
@@ -636,9 +701,10 @@ export default function AdminProductosPage() {
               </Button>
               <Button
                 type="submit"
+                disabled={guardando}
                 className="bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-sm text-xs shadow-xs"
               >
-                {modoEdicion ? "Guardar cambios" : "Crear producto"}
+                {guardando ? "Guardando..." : modoEdicion ? "Guardar cambios" : "Crear producto"}
               </Button>
             </DialogFooter>
           </form>
@@ -678,21 +744,40 @@ export default function AdminProductosPage() {
       )}
 
       {/* Modal Personalizado de Confirmación para Eliminar Producto */}
-      <Dialog open={!!productoAEliminar} onOpenChange={(open) => !open && setProductoAEliminar(null)}>
+      <Dialog
+        open={!!productoAEliminar}
+        onOpenChange={(open) => {
+          if (!open) {
+            setProductoAEliminar(null);
+            setErrorDelete(null);
+          }
+        }}
+      >
         <DialogContent className="max-w-sm rounded-sm p-5 border border-slate-200 font-sans">
           <DialogHeader className="pb-2 border-b border-slate-200">
             <DialogTitle className="text-sm font-bold text-slate-900">
               Confirmar eliminación
             </DialogTitle>
           </DialogHeader>
-          <div className="py-3 text-xs text-slate-600">
-            ¿Estás seguro de que deseas eliminar <strong className="text-slate-900">&quot;{productoAEliminar?.nombre}&quot;</strong> del catálogo de la tienda? Esta acción no se puede deshacer.
+          <div className="py-3 text-xs text-slate-600 space-y-2.5">
+            <p>
+              ¿Estás seguro de que deseas eliminar <strong className="text-slate-900">&quot;{productoAEliminar?.nombre}&quot;</strong> del catálogo de la tienda? Esta acción no se puede deshacer.
+            </p>
+            {errorDelete && (
+              <div className="p-2.5 rounded-sm bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{errorDelete}</span>
+              </div>
+            )}
           </div>
           <DialogFooter className="pt-3 border-t border-slate-200 flex justify-end gap-2">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setProductoAEliminar(null)}
+              onClick={() => {
+                setProductoAEliminar(null);
+                setErrorDelete(null);
+              }}
               disabled={eliminando}
               className="rounded-sm text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 border-slate-200"
             >

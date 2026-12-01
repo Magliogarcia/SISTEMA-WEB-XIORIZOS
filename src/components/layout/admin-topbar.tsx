@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   Menu,
@@ -19,11 +20,14 @@ import {
   Check,
   RotateCcw,
   Sparkles,
+  ExternalLink,
+  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuthStore } from "@/store/auth-store";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 const menuItems = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
@@ -35,7 +39,8 @@ const menuItems = [
 ];
 
 export function AdminTopbar() {
-  const user = useAuthStore((state) => state.user);
+  const router = useRouter();
+  const { user, logout } = useAuthStore();
   const [open, setOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -120,18 +125,18 @@ export function AdminTopbar() {
       .toUpperCase() ?? "AD";
 
   return (
-    <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6 sticky top-0 z-30 font-sans shadow-xs">
+    <header className="flex h-16 items-center justify-between border-b border-slate-200 dark:border-[#2E221C] bg-white dark:bg-[#18120F] px-4 md:px-6 sticky top-0 z-30 font-sans shadow-xs transition-colors">
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
-          <Button variant="ghost" size="icon" className="md:hidden text-[#5C4536]">
+          <Button variant="ghost" size="icon" className="md:hidden text-[#5C4536] dark:text-[#E8DCD1]">
             <Menu className="h-5 w-5" />
           </Button>
         </SheetTrigger>
-        <SheetContent side="left" className="w-64 p-0 bg-[#FDFBF7] border-r border-[#E8DCD1]">
-          <SheetHeader className="border-b border-[#E8DCD1] p-4 bg-gradient-to-r from-[#2D180F] to-[#452719]">
+        <SheetContent side="left" className="w-64 p-0 bg-[#FDFBF7] dark:bg-[#18120F] border-r border-[#E8DCD1] dark:border-[#2E221C] flex flex-col">
+          <SheetHeader className="border-b border-[#E8DCD1] dark:border-[#2E221C] p-4 bg-gradient-to-r from-[#2D180F] to-[#452719]">
             <SheetTitle className="text-left font-bold text-[#FFDBC7]">Xiorizos Admin</SheetTitle>
           </SheetHeader>
-          <nav className="space-y-1 p-3">
+          <nav className="flex-1 space-y-1 p-3 overflow-y-auto">
             {visibleMenuItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -139,25 +144,54 @@ export function AdminTopbar() {
                   key={item.href}
                   href={item.href}
                   onClick={() => setOpen(false)}
-                  className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-[#5C4536] hover:bg-[#F3EBE1] hover:text-[#3B1F0E]"
+                  className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-[#5C4536] dark:text-[#D6C8BC] hover:bg-[#F3EBE1] dark:hover:bg-[#261C17] hover:text-[#3B1F0E] dark:hover:text-white"
                 >
-                  <Icon className="h-4 w-4 text-[#855230]" />
+                  <Icon className="h-4 w-4 text-[#855230] dark:text-[#C79E7E]" />
                   <span>{item.label}</span>
                 </Link>
               );
             })}
+
+            <div className="pt-3 mt-3 border-t border-[#E8DCD1] dark:border-[#2E221C]">
+              <Link
+                href="/"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-[#7D5C46] dark:text-[#C79E7E] hover:bg-[#F3EBE1] dark:hover:bg-[#261C17] hover:text-[#3B1F0E] dark:hover:text-white"
+              >
+                <ExternalLink className="h-4 w-4 text-[#855230] dark:text-[#C79E7E]" />
+                <span>Ver tienda pública</span>
+              </Link>
+            </div>
           </nav>
+
+          <div className="border-t border-[#E8DCD1] dark:border-[#2E221C] p-3 bg-[#FAF6F2] dark:bg-[#140F0D]">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                logout();
+                router.push("/admin/login");
+              }}
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-[#7D5C46] dark:text-[#D6C8BC] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 transition-colors cursor-pointer"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>Cerrar sesión</span>
+            </button>
+          </div>
         </SheetContent>
       </Sheet>
 
       <div className="hidden md:flex items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-[#855230] flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-[#855230] animate-pulse" />
+        <span className="text-xs font-semibold uppercase tracking-wider text-[#855230] dark:text-[#DDBFA7] flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-[#855230] dark:bg-[#C79E7E] animate-pulse" />
           Estudio Xiorizos &bull; Administración Central
         </span>
       </div>
 
       <div className="flex items-center gap-3">
+        {/* Botón Modo Claro / Oscuro */}
+        <ThemeToggle />
+
         {/* Campana de Notificaciones Interactiva con Dropdown Funcional */}
         <div className="relative" ref={notifRef}>
           <button

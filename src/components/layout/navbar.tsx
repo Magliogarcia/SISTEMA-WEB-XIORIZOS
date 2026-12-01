@@ -85,16 +85,8 @@ export function Navbar() {
               )}
             </button>
 
-            {/* Cita Online button (desktop) */}
-            <Link
-              href="/citas"
-              className="hidden sm:inline-flex items-center justify-center bg-gradient-to-r from-[#6E3D21] to-[#855230] hover:from-[#5C3016] hover:to-[#734323] text-white font-label-md text-label-md px-4 sm:px-5 py-2 sm:py-2.5 rounded-full shadow-md shadow-[#6E3D21]/20 hover:scale-105 active:scale-95 transition-all text-xs sm:text-sm font-semibold"
-            >
-              Cita Online
-            </Link>
-
-            {/* Acceso directo a Panel si es administrador o empleado */}
-            {(user?.rol === "admin" || user?.rol === "empleado" || user?.rol === "estilista") && (
+            {/* Acceso directo a Panel si es administrador o empleado autenticado */}
+            {isAuthenticated && (user?.rol === "admin" || user?.rol === "empleado" || user?.rol === "estilista") && (
               <Link
                 href={user.rol === "admin" ? "/admin" : "/admin/citas"}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:py-2 rounded-full bg-slate-950 hover:bg-black text-white text-xs font-bold shadow-md hover:scale-105 transition-all"
@@ -185,14 +177,6 @@ export function Navbar() {
                     {user.rol === "admin" ? "Ir al panel" : "Ir al panel (Mi Agenda)"}
                   </Link>
                 )}
-
-                <Link
-                  href="/citas"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full text-center bg-primary text-on-primary font-label-md py-3 rounded-full shadow-md"
-                >
-                  Agendar Cita Online
-                </Link>
               </div>
             </div>
           </div>

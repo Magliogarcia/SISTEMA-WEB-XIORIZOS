@@ -138,6 +138,7 @@ export default function AdminCitasPage() {
   const [citaACancelar, setCitaACancelar] = useState<DBAppointment | null>(null);
   const [motivoCancelacion, setMotivoCancelacion] = useState("");
   const [guardandoCancelacion, setGuardandoCancelacion] = useState(false);
+  const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [paginaActual, setPaginaActual] = useState(1);
   const ELEMENTOS_POR_PAGINA = 20;
 
@@ -168,7 +169,8 @@ export default function AdminCitasPage() {
     id: string,
     nuevoEstado: "pendiente" | "confirmada" | "completada" | "cancelada",
     motivo?: string
-  ) {
+  ): Promise<boolean> {
+    setErrorAccion(null);
     try {
       const res = await fetch("/api/citas", {
         method: "PATCH",
@@ -176,7 +178,7 @@ export default function AdminCitasPage() {
         body: JSON.stringify({ id, estado: nuevoEstado, motivoCancelacion: motivo }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setCitas((prev) =>
           prev.map((c) =>
             c.id === id ? { ...c, estado: nuevoEstado, motivoCancelacion: motivo ?? c.motivoCancelacion } : c
@@ -188,20 +190,32 @@ export default function AdminCitasPage() {
           );
         }
         window.dispatchEvent(new CustomEvent("xiorizos-admin-update"));
+        return true;
+      } else {
+        setErrorAccion(data.error || "No se pudo actualizar el estado de la cita.");
+        return false;
       }
     } catch (err) {
       console.error(err);
+      setErrorAccion("Error de conexión al actualizar la cita.");
+      return false;
     }
   }
 
   async function handleConfirmarCancelarCita() {
     if (!citaACancelar) return;
+    if (motivoCancelacion.trim().length < 3) {
+      setErrorAccion("Por favor indica el motivo de la cancelación (mínimo 3 caracteres).");
+      return;
+    }
     setGuardandoCancelacion(true);
     try {
-      await cambiarEstado(citaACancelar.id, "cancelada", motivoCancelacion.trim());
-      setModalCancelarOpen(false);
-      setCitaACancelar(null);
-      setMotivoCancelacion("");
+      const ok = await cambiarEstado(citaACancelar.id, "cancelada", motivoCancelacion.trim());
+      if (ok) {
+        setModalCancelarOpen(false);
+        setCitaACancelar(null);
+        setMotivoCancelacion("");
+      }
     } finally {
       setGuardandoCancelacion(false);
     }
@@ -268,6 +282,18 @@ export default function AdminCitasPage() {
           <span>Actualizar</span>
         </Button>
       </div>
+
+      {errorAccion && (
+        <div className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{errorAccion}</span>
+          </div>
+          <button type="button" onClick={() => setErrorAccion(null)} className="text-rose-500 hover:text-rose-700">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Contenedor de Tabla con bordes limpios (rounded-md) */}
       <div className="rounded-md border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden">
@@ -449,14 +475,14 @@ export default function AdminCitasPage() {
       {/* Modal Rediseñado: Tamaño específico sin scroll y distribución en 2 columnas */}
       {citaDetalle && (
         <Dialog open={!!citaDetalle} onOpenChange={() => { setCitaDetalle(null); setMostrarErrorPago(false); }}>
-          <DialogContent className="max-w-2xl rounded-lg font-sans p-5 sm:p-6 border border-slate-200">
-            <DialogHeader className="pb-3 border-b border-slate-200">
-              <div className="flex items-center justify-between">
-                <div>
+          <DialogContent className="w-[calc(100%-1.25rem)] max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg font-sans p-4 sm:p-6 border border-slate-200">
+            <DialogHeader className="pb-3 border-b border-slate-200 text-left">
+              <div className="flex flex-wrap items-center justify-between gap-2 pr-7">
+                <div className="min-w-0">
                   <DialogTitle className="text-base font-bold text-slate-900">
                     Detalle de Cita
                   </DialogTitle>
-                  <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                  <p className="text-[11px] text-slate-500 font-mono mt-0.5 break-all">
                     ID: {citaDetalle.id} &bull; Solicitada: {formatDate(new Date(citaDetalle.creadoEn || citaDetalle.fecha))}
                   </p>
                 </div>
@@ -587,17 +613,17 @@ export default function AdminCitasPage() {
 
               {/* Sub-panel horizontal para Confirmación o Cancelación */}
               {citaDetalle.estado === "confirmada" && (
-                <div className="flex items-center justify-between gap-2 p-2.5 bg-emerald-50 rounded-sm border border-emerald-200 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <WhatsAppIcon className="w-4 h-4 text-[#25D366] shrink-0" />
-                    <p className="text-[11px] text-emerald-900 truncate">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 bg-emerald-50 rounded-sm border border-emerald-200 text-xs">
+                  <div className="flex items-start sm:items-center gap-2 min-w-0">
+                    <WhatsAppIcon className="w-4 h-4 text-[#25D366] shrink-0 mt-0.5 sm:mt-0" />
+                    <p className="text-[11px] text-emerald-900 leading-snug">
                       {citaDetalle.notificadoWhatsApp
                         ? "Confirmación oficial ya notificada al cliente por WhatsApp."
                         : "Cita confirmada. Envía el mensaje con fecha y hora al cliente."}
                     </p>
                   </div>
                   {citaDetalle.notificadoWhatsApp ? (
-                    <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-sm shrink-0">
+                    <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-sm shrink-0 self-start sm:self-auto">
                       ✓ Notificado
                     </span>
                   ) : (
@@ -606,7 +632,7 @@ export default function AdminCitasPage() {
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => marcarNotificadoWhatsApp(citaDetalle.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-xs font-bold text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-xs shrink-0"
+                      className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 sm:py-1 rounded-sm text-xs font-bold text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-xs shrink-0 w-full sm:w-auto"
                     >
                       <WhatsAppIcon className="w-3.5 h-3.5" />
                       <span>Abrir WhatsApp</span>
@@ -616,19 +642,19 @@ export default function AdminCitasPage() {
               )}
 
               {citaDetalle.estado === "cancelada" && (
-                <div className="flex items-center justify-between gap-2 p-2.5 bg-rose-50 rounded-sm border border-rose-200 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 bg-rose-50 rounded-sm border border-rose-200 text-xs">
                   <div className="min-w-0">
-                    <p className="font-bold text-rose-800 flex items-center gap-1.5 text-xs">
-                      <X className="w-3.5 h-3.5 text-rose-600" />
+                    <p className="font-bold text-rose-800 flex items-start sm:items-center gap-1.5 text-xs flex-wrap">
+                      <X className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5 sm:mt-0" />
                       <span>Cita Cancelada:</span>
-                      <span className="text-rose-700 font-normal truncate">{citaDetalle.motivoCancelacion || "Por el administrador"}</span>
+                      <span className="text-rose-700 font-normal break-words">{citaDetalle.motivoCancelacion || "Por el administrador"}</span>
                     </p>
                   </div>
                   <a
                     href={getCitaPagoErroneoWhatsAppUrl(citaDetalle)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-semibold text-rose-800 bg-rose-100 hover:bg-rose-200 transition-colors shrink-0"
+                    className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 sm:py-0.5 rounded-sm text-[11px] font-semibold text-rose-800 bg-rose-100 hover:bg-rose-200 transition-colors shrink-0 w-full sm:w-auto"
                   >
                     <WhatsAppIcon className="w-3 h-3 text-[#25D366]" />
                     <span>WhatsApp</span>

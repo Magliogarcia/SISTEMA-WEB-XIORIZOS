@@ -23,7 +23,7 @@ model User {
 
 model Employee {
   id                        String   @id @default(uuid())
-  nombre                    String
+  nombre                    String   @unique
   telefono                  String
   cargo                     String
   especialidad              String
@@ -42,7 +42,7 @@ model Employee {
 
 model Product {
   id           String      @id
-  nombre       String
+  nombre       String      @unique
   descripcion  String?
   precio       Float
   costo        Float?
@@ -59,7 +59,7 @@ model Product {
 
 model Service {
   id          String   @id
-  nombre      String
+  nombre      String   @unique
   descripcion String
   duracionMin Int      @default(60)
   precio      Float

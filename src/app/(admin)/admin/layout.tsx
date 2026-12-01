@@ -14,9 +14,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (pathname === "/admin/login") {
+      document.documentElement.classList.remove("dark");
       setChecked(true);
       return;
     }
+
+    const savedTheme = localStorage.getItem("xiorizos-admin-theme");
+    document.documentElement.classList.toggle("dark", savedTheme === "dark");
 
     const esAdmin = user?.rol === "admin";
     const esEmpleado = user?.rol === "empleado" || user?.rol === "estilista";
@@ -35,6 +39,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     setChecked(true);
   }, [pathname, isAuthenticated, user, router]);
 
+  useEffect(() => {
+    return () => {
+      document.documentElement.classList.remove("dark");
+    };
+  }, []);
+
   // Si estamos en /admin/login, renderizar solo la pantalla limpia de login
   if (pathname === "/admin/login") {
     return <>{children}</>;
@@ -49,7 +59,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F8F9FA] text-slate-900 font-sans antialiased">
+    <div className="flex min-h-screen bg-[#F8F9FA] dark:bg-[#120E0C] text-slate-900 dark:text-[#F4EEE8] font-sans antialiased transition-colors">
       <AdminSidebar />
       <div className="flex flex-1 flex-col min-w-0">
         <AdminTopbar />

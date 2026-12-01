@@ -41,6 +41,30 @@
     color: #1b1c1a;
   }
 
+  html.dark {
+    --background: 20 22% 8%;
+    --foreground: 30 25% 94%;
+    --card: 20 20% 12%;
+    --card-foreground: 30 25% 94%;
+    --primary: 24 47% 45%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 24 47% 40%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 20 16% 16%;
+    --muted-foreground: 30 15% 70%;
+    --accent: 24 47% 35%;
+    --accent-foreground: 30 25% 94%;
+    --border: 22 18% 22%;
+    --input: 22 18% 22%;
+    --ring: 24 47% 45%;
+    color-scheme: dark;
+  }
+
+  html.dark body {
+    background-color: #14100e;
+    color: #f4eee8;
+  }
+
   main > :first-child {
     margin-top: 0 !important;
   }
@@ -76,4 +100,249 @@
 html, body {
   -ms-overflow-style: none;  /* IE and Edge */
   scrollbar-width: none;  /* Firefox */
+}
+
+/* View Transitions API: animación de cambio de tema de arriba hacia abajo */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Adaptación global armónica para Modo Oscuro en el Panel Administrativo */
+html.dark .bg-white,
+html.dark .bg-surface-container-lowest,
+html.dark .bg-surface-container-lowest\/90,
+html.dark .bg-card {
+  background-color: #1d1613 !important;
+}
+
+html.dark .bg-background,
+html.dark .bg-surface,
+html.dark .bg-\[\#fbf9f6\],
+html.dark .bg-\[\#F8F9FA\],
+html.dark .bg-\[\#FDFBF7\],
+html.dark .bg-\[\#FAF6F2\],
+html.dark .bg-surface-container-low {
+  background-color: #120e0c !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/40,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/90,
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/50,
+html.dark .bg-slate-100\/80,
+html.dark .bg-surface-container,
+html.dark .bg-surface-container-high {
+  background-color: #251c18 !important;
+}
+
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/40:hover,
+html.dark .hover\:bg-slate-50\/50:hover,
+html.dark .hover\:bg-slate-50\/60:hover,
+html.dark .hover\:bg-slate-50\/70:hover,
+html.dark .hover\:bg-slate-50\/80:hover,
+html.dark .hover\:bg-slate-50\/90:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-100\/50:hover,
+html.dark .hover\:bg-slate-100\/80:hover,
+html.dark .hover\:bg-white:hover,
+html.dark .hover\:bg-\[\#FAF6F2\]:hover,
+html.dark .hover\:bg-\[\#F6EEE7\]:hover,
+html.dark tbody tr:hover {
+  background-color: #2e221d !important;
+}
+
+html.dark thead tr {
+  background-color: #251c18 !important;
+}
+
+/* Superficies con tintes de estado en Modo Oscuro */
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/40,
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/40,
+html.dark .bg-amber-50\/50,
+html.dark .bg-amber-50\/60,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/80,
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/20,
+html.dark .bg-rose-50\/40,
+html.dark .bg-rose-50\/50,
+html.dark .bg-rose-50\/60,
+html.dark .bg-rose-50\/70,
+html.dark .bg-rose-50\/80,
+html.dark .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/40,
+html.dark .bg-blue-50\/50,
+html.dark .bg-blue-50\/60,
+html.dark .bg-blue-50\/70,
+html.dark .bg-blue-50\/80,
+html.dark .bg-blue-100,
+html.dark .bg-indigo-50 {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+}
+
+html.dark .bg-purple-50,
+html.dark .bg-purple-50\/50,
+html.dark .bg-purple-50\/70,
+html.dark .bg-purple-100 {
+  background-color: rgba(168, 85, 247, 0.16) !important;
+}
+
+/* Textos de alto contraste en Modo Oscuro */
+html.dark .text-slate-950,
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-black,
+html.dark .text-on-surface,
+html.dark .text-on-background {
+  color: #f5efea !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600,
+html.dark .text-on-surface-variant {
+  color: #d8cbc0 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400,
+html.dark .text-muted-foreground {
+  color: #a8998d !important;
+}
+
+html.dark .hover\:text-slate-900:hover,
+html.dark .hover\:text-slate-800:hover {
+  color: #ffffff !important;
+}
+
+/* Textos de estado legibles sobre fondos oscuros */
+html.dark .text-emerald-950,
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .text-amber-950,
+html.dark .text-amber-900,
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
+  color: #fcd34d !important;
+}
+
+html.dark .text-rose-950,
+html.dark .text-rose-900,
+html.dark .text-rose-800,
+html.dark .text-rose-700 {
+  color: #fda4af !important;
+}
+
+html.dark .text-blue-950,
+html.dark .text-blue-900,
+html.dark .text-blue-800,
+html.dark .text-blue-700,
+html.dark .text-indigo-700 {
+  color: #93c5fd !important;
+}
+
+html.dark .text-purple-950,
+html.dark .text-purple-900,
+html.dark .text-purple-800,
+html.dark .text-purple-700 {
+  color: #d8b4fe !important;
+}
+
+/* Preservar texto blanco en botones sólidos oscuros o de color */
+html.dark .bg-slate-900,
+html.dark .bg-slate-950,
+html.dark .bg-emerald-600,
+html.dark .bg-rose-600,
+html.dark .bg-blue-600 {
+  color: #ffffff !important;
+}
+
+html.dark .bg-slate-900 {
+  background-color: #855230 !important;
+}
+
+html.dark .bg-slate-900:hover {
+  background-color: #6e3d21 !important;
+}
+
+/* Bordes en Modo Oscuro */
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-300,
+html.dark .border-slate-100,
+html.dark .border-\[\#E8DCD1\],
+html.dark .border-\[\#E8DCD1\]\/50,
+html.dark .border-surface-container {
+  border-color: #342721 !important;
+}
+
+html.dark .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.dark .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+
+html.dark .border-rose-200 {
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
+
+html.dark .border-blue-200 {
+  border-color: rgba(59, 130, 246, 0.35) !important;
+}
+
+html.dark .border-purple-200 {
+  border-color: rgba(168, 85, 247, 0.35) !important;
+}
+
+/* Formularios (inputs, textareas, selects) */
+html.dark input,
+html.dark textarea,
+html.dark select {
+  background-color: #140f0c !important;
+  color: #f5efea !important;
+  border-color: #3d2e27 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #8f7f73 !important;
 }

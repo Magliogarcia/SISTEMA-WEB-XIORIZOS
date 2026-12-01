@@ -224,31 +224,57 @@ export default function AdminServiciosPage() {
     e.preventDefault();
     setErrorForm(null);
 
-    if (!nombre.trim()) {
-      setErrorForm("El nombre del servicio es obligatorio.");
+    const cleanNombre = nombre.trim();
+    if (cleanNombre.length < 3 || cleanNombre.length > 100) {
+      setErrorForm("El nombre del servicio es obligatorio y debe tener entre 3 y 100 caracteres.");
+      return;
+    }
+
+    // Validar nombre duplicado antes de enviar
+    const nombreDuplicado = servicios.find(
+      (s) =>
+        s.nombre.trim().toLowerCase() === cleanNombre.toLowerCase() &&
+        (!modoEdicion || s.id !== idSeleccionado)
+    );
+    if (nombreDuplicado) {
+      setErrorForm(`Ya existe un servicio registrado con el nombre "${nombreDuplicado.nombre}". Por favor usa un nombre distinto o edita el existente.`);
+      return;
+    }
+
+    const cleanDesc = descripcion.trim();
+    if (cleanDesc.length < 5) {
+      setErrorForm("La descripción del servicio es obligatoria (mínimo 5 caracteres).");
       return;
     }
 
     const numPrecio = parseFloat(precio);
-    if (isNaN(numPrecio) || numPrecio < 0) {
-      setErrorForm("Por favor ingresa un precio válido igual o mayor a 0.");
+    if (isNaN(numPrecio) || numPrecio <= 0) {
+      setErrorForm("Por favor ingresa un precio válido mayor a $0.");
       return;
     }
 
     const numDuracion = parseInt(duracionMin, 10);
-    if (isNaN(numDuracion) || numDuracion <= 0) {
-      setErrorForm("Por favor ingresa una duración en minutos válida (mayor a 0).");
+    if (isNaN(numDuracion) || numDuracion < 15 || numDuracion > 480) {
+      setErrorForm("La duración debe ser un número entero entre 15 y 480 minutos.");
       return;
     }
 
-    // Categoría final
+    // Categoría final y validación anti-duplicado de categoría personalizada
     let categoriaFinal = categoriaSeleccionada;
     if (categoriaSeleccionada === "OTRA") {
-      if (!otraCategoriaTexto.trim()) {
-        setErrorForm("Por favor escribe el nombre de la categoría personalizada.");
+      const customCat = otraCategoriaTexto.trim();
+      if (customCat.length < 2) {
+        setErrorForm("Por favor escribe el nombre de la categoría personalizada (mínimo 2 caracteres).");
         return;
       }
-      categoriaFinal = otraCategoriaTexto.trim();
+      const catExistente = [...CATEGORIAS_PRESET, ...categoriasUnicas].find(
+        (c) => c.toLowerCase() === customCat.toLowerCase()
+      );
+      if (catExistente) {
+        setErrorForm(`La categoría "${catExistente}" ya existe en la lista. Selecciónala directamente en el menú desplegable.`);
+        return;
+      }
+      categoriaFinal = customCat;
     }
 
     // Validación OBLIGATORIA de especialistas
@@ -266,8 +292,8 @@ export default function AdminServiciosPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: idSeleccionado,
-            nombre: nombre.trim(),
-            descripcion: descripcion.trim(),
+            nombre: cleanNombre,
+            descripcion: cleanDesc,
             precio: numPrecio,
             duracionMin: numDuracion,
             categoria: categoriaFinal,
@@ -292,8 +318,8 @@ export default function AdminServiciosPage() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            nombre: nombre.trim(),
-            descripcion: descripcion.trim(),
+            nombre: cleanNombre,
+            descripcion: cleanDesc,
             precio: numPrecio,
             duracionMin: numDuracion,
             categoria: categoriaFinal,

@@ -119,7 +119,7 @@ npm run dev
 
 * `npm run db:push` — Sincroniza y crea las tablas del esquema en PostgreSQL.
 * `npm run db:seed` — Vuelca todo el catálogo, usuarios y registros históricos hacia PostgreSQL.
-* `npm run db:studio` — Abre una interfaz visual en el navegador para explorar y editar tus tablas directamente.
+* `npx prisma studio` (o `npm run db:studio`) — Abre una interfaz visual en el navegador (`http://localhost:5555`) donde se puede observar, explorar y editar la base de datos en tiempo real.
 
 ---
 

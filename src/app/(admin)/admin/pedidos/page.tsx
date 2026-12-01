@@ -117,6 +117,7 @@ export default function AdminPedidosPage() {
   const [cargando, setCargando] = useState(true);
   const [pedidoDetalle, setPedidoDetalle] = useState<DBOrder | null>(null);
   const [mostrarErrorPago, setMostrarErrorPago] = useState(false);
+  const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [paginaActual, setPaginaActual] = useState(1);
   const ELEMENTOS_POR_PAGINA = 20;
 
@@ -150,6 +151,7 @@ export default function AdminPedidosPage() {
     nuevoEstado: "pendiente_verificacion" | "verificado" | "entregado" | "cancelado",
     motivoCancelacion?: string
   ) {
+    setErrorAccion(null);
     try {
       const res = await fetch("/api/pedidos", {
         method: "PATCH",
@@ -157,7 +159,7 @@ export default function AdminPedidosPage() {
         body: JSON.stringify({ id, estado: nuevoEstado, motivoCancelacion }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setPedidos((prev) =>
           prev.map((p) =>
             p.id === id ? { ...p, estado: nuevoEstado, motivoCancelacion: motivoCancelacion ?? p.motivoCancelacion } : p
@@ -169,9 +171,12 @@ export default function AdminPedidosPage() {
           );
         }
         window.dispatchEvent(new CustomEvent("xiorizos-admin-update"));
+      } else {
+        setErrorAccion(data.error || "No se pudo actualizar el estado del pedido.");
       }
     } catch (err) {
       console.error(err);
+      setErrorAccion("Error de conexión al actualizar el pedido.");
     }
   }
 
@@ -218,6 +223,18 @@ export default function AdminPedidosPage() {
           <span>Actualizar</span>
         </Button>
       </div>
+
+      {errorAccion && (
+        <div className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{errorAccion}</span>
+          </div>
+          <button type="button" onClick={() => setErrorAccion(null)} className="text-rose-500 hover:text-rose-700">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Tabla con esquinas rounded-md y fondo limpio */}
       <div className="rounded-md border border-slate-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden">
@@ -413,14 +430,14 @@ export default function AdminPedidosPage() {
       {/* Modal Rediseñado: Tamaño específico max-w-2xl sin scroll y distribución en 2 columnas */}
       {pedidoDetalle && (
         <Dialog open={!!pedidoDetalle} onOpenChange={() => { setPedidoDetalle(null); setMostrarErrorPago(false); }}>
-          <DialogContent className="max-w-2xl rounded-lg font-sans p-5 sm:p-6 border border-slate-200">
-            <DialogHeader className="pb-3 border-b border-slate-200">
-              <div className="flex items-center justify-between">
-                <div>
+          <DialogContent className="w-[calc(100%-1.25rem)] max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg font-sans p-4 sm:p-6 border border-slate-200">
+            <DialogHeader className="pb-3 border-b border-slate-200 text-left">
+              <div className="flex flex-wrap items-center justify-between gap-2 pr-7">
+                <div className="min-w-0">
                   <DialogTitle className="text-base font-bold text-slate-900">
                     Orden {pedidoDetalle.id}
                   </DialogTitle>
-                  <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                  <p className="text-[11px] text-slate-500 font-mono mt-0.5 break-all">
                     Registrada el {formatDate(new Date(pedidoDetalle.creadoEn))}
                   </p>
                 </div>

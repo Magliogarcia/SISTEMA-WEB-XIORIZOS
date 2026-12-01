@@ -143,12 +143,12 @@ function LoginForm() {
           <Button
             type="button"
             variant="outline"
-            className="w-full border-slate-200 text-slate-700 hover:bg-slate-50 font-medium text-xs py-2.5 flex items-center justify-center gap-2 rounded-xl"
+            className="w-full border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-medium text-xs py-2.5 flex items-center justify-center gap-2 rounded-xl"
             onClick={() => router.push("/catalogo")}
           >
             <ShoppingBag className="h-4 w-4 text-secondary" />
             <span>Ver Catálogo de Productos</span>
-            <ArrowRight className="h-3.5 w-3.5 ml-auto" />
+            <ArrowRight className="h-3.5 w-3.5 ml-auto text-slate-500" />
           </Button>
         </div>
 
